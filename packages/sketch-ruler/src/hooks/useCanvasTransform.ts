@@ -35,6 +35,26 @@ export interface UseCanvasTransformReturn {
   reset: () => void
 }
 
+/** 计算 autoCenter 下的适配变换，尺寸无效时返回 null */
+function computeFitTransform(
+  canvasSize: { width: number; height: number } | undefined,
+  viewportSize: { width: number; height: number } | undefined,
+  paddingRatio: number
+): { scale: number; x: number; y: number } | null {
+  if (!canvasSize || !viewportSize) return null
+  const cw = Number(canvasSize.width)
+  const ch = Number(canvasSize.height)
+  const vw = Number(viewportSize.width)
+  const vh = Number(viewportSize.height)
+  if (!(cw > 0 && ch > 0 && vw > 0 && vh > 0)) return null
+  return fitRect(
+    { x: 0, y: 0, width: cw, height: ch },
+    { x: 0, y: 0, width: vw, height: vh },
+    'contain',
+    paddingRatio
+  )
+}
+
 export function useCanvasTransform(options: CanvasTransformOptions = {}): UseCanvasTransformReturn {
   const {
     initialScale = 1,
@@ -55,19 +75,9 @@ export function useCanvasTransform(options: CanvasTransformOptions = {}): UseCan
   let startScale = initialScale
   let startOffset = { x: initialOffset.x, y: initialOffset.y }
 
-  if (autoCenter && canvasSize && viewportSize) {
-    const cw = Number(canvasSize.width)
-    const ch = Number(canvasSize.height)
-    const vw = Number(viewportSize.width)
-    const vh = Number(viewportSize.height)
-
-    if (cw > 0 && ch > 0 && vw > 0 && vh > 0) {
-      const fit = fitRect(
-        { x: 0, y: 0, width: cw, height: ch },
-        { x: 0, y: 0, width: vw, height: vh },
-        'contain',
-        paddingRatio
-      )
+  if (autoCenter) {
+    const fit = computeFitTransform(canvasSize, viewportSize, paddingRatio)
+    if (fit) {
       startScale = Number.isFinite(fit.scale) ? fit.scale : initialScale
       startOffset = {
         x: Number.isFinite(fit.x) ? fit.x : initialOffset.x,
@@ -115,18 +125,9 @@ export function useCanvasTransform(options: CanvasTransformOptions = {}): UseCan
 
   // 当 viewportSize / canvasSize 变化时重新 autoCenter
   useEffect(() => {
-    if (!engine || !autoCenter || !canvasSize || !viewportSize) return
-    const cw = Number(canvasSize.width)
-    const ch = Number(canvasSize.height)
-    const vw = Number(viewportSize.width)
-    const vh = Number(viewportSize.height)
-    if (cw > 0 && ch > 0 && vw > 0 && vh > 0) {
-      const fit = fitRect(
-        { x: 0, y: 0, width: cw, height: ch },
-        { x: 0, y: 0, width: vw, height: vh },
-        'contain',
-        paddingRatio
-      )
+    if (!engine || !autoCenter) return
+    const fit = computeFitTransform(canvasSize, viewportSize, paddingRatio)
+    if (fit) {
       engine.setTransform({ scale: fit.scale, x: fit.x, y: fit.y })
     }
   }, [
@@ -183,27 +184,12 @@ export function useCanvasTransform(options: CanvasTransformOptions = {}): UseCan
 
   const reset = useCallback(() => {
     engine?.setTransform({ scale: startScale, x: startOffset.x, y: startOffset.y })
-  }, [engine, startScale, startOffset])
-
-  if (!engine) {
-    return {
-      scale,
-      offset,
-      engine: null as any,
-      setTransform: () => {},
-      panBy: () => {},
-      zoomBy: () => {},
-      zoomTo: () => {},
-      toWorldPoint: (x: number, y: number) => ({ x, y }),
-      toScreenPoint: (x: number, y: number) => ({ x, y }),
-      reset: () => {}
-    }
-  }
+  }, [engine, startScale, startOffset.x, startOffset.y])
 
   return {
     scale,
     offset,
-    engine,
+    engine: engine as TransformEngine,
     setTransform,
     panBy,
     zoomBy,

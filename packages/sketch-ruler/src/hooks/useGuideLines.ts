@@ -3,10 +3,8 @@ import type { GuideLine } from '@sketch-ruler/core'
 import { importLines, exportLines, generateLineId } from '@sketch-ruler/core'
 import type { LineType } from '../index-types'
 
-// 创建本地别名供 hook 内部使用
-const lineTypeToGuideLines = importLines
-const guideLinesToLineType = exportLines
-export { lineTypeToGuideLines, guideLinesToLineType }
+// 导出别名保持对外 API 不变
+export { importLines as lineTypeToGuideLines, exportLines as guideLinesToLineType }
 
 export interface GuideLineCallbacks {
   onLineCreate?: (line: GuideLine) => void
@@ -27,7 +25,7 @@ export function useGuideLines(
   const linesKeyRef = useRef('')
   const [derivedLines, setDerivedLines] = useState<GuideLine[]>(() => {
     if (externalGuideLines) return externalGuideLines
-    if (externalLines) return lineTypeToGuideLines(externalLines)
+    if (externalLines) return importLines(externalLines)
     return []
   })
 
@@ -37,7 +35,7 @@ export function useGuideLines(
       const key = JSON.stringify(externalLines)
       if (key !== linesKeyRef.current) {
         linesKeyRef.current = key
-        return lineTypeToGuideLines(externalLines)
+        return importLines(externalLines)
       }
     }
     return derivedLines
@@ -46,7 +44,7 @@ export function useGuideLines(
   const notify = useCallback(
     (next: GuideLine[]) => {
       onGuideLineChange?.(next)
-      handleLine?.(guideLinesToLineType(next))
+      handleLine?.(exportLines(next))
     },
     [onGuideLineChange, handleLine]
   )
@@ -77,12 +75,11 @@ export function useGuideLines(
   const updateLine = useCallback(
     (id: string, position: number) => {
       const line = currentLines.find((l) => l.id === id)
-      const from = line?.position
       const next = currentLines.map((l: GuideLine) => (l.id === id ? { ...l, position } : l))
       if (!isControlled) setDerivedLines(next)
       notify(next)
-      if (line && from !== undefined) {
-        callbacks?.onLineMove?.(line, from, position)
+      if (line) {
+        callbacks?.onLineMove?.(line, line.position, position)
       }
     },
     [currentLines, isControlled, notify, callbacks]

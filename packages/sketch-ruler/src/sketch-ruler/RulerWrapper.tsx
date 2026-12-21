@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef, memo, useCallback } from 'react'
 import type { GuideLine } from '@sketch-ruler/core'
 import { Canvas2DRenderer } from '@sketch-ruler/canvas'
-import { computeScaleMarks } from '@sketch-ruler/core'
+import { useRulerScale } from '../hooks/useRulerScale'
 import RulerLine from './RulerLine'
-import { snapToTick, isOutOfCanvas, isOverRuler } from './utils'
+import { snapToTick, isDeletePosition, axisLineStyle } from './utils'
 import type { RulerWrapperProps, FinalPaletteType } from '../index-types'
 
 const RulerComponent = ({
@@ -65,16 +65,14 @@ const RulerComponent = ({
 
   // === 刻度计算 ===
   const canvasOffset = vertical ? offset.y : offset.x
-  const marks = useMemo(() => {
-    return computeScaleMarks({
-      scale,
-      offset: canvasOffset,
-      viewportSize: vertical ? height : width,
-      thick,
-      canvasSize: canvasSize ?? Infinity,
-      showMinorTicks: showMinorTicks ?? false
-    })
-  }, [scale, canvasOffset, vertical, height, width, thick, canvasSize, showMinorTicks])
+  const { marks } = useRulerScale(
+    scale,
+    canvasOffset,
+    vertical ? height : width,
+    thick,
+    canvasSize,
+    showMinorTicks
+  )
 
   // === Canvas 绘制 ===
   useEffect(() => {
@@ -116,46 +114,28 @@ const RulerComponent = ({
   const [isCreatingLine, setIsCreatingLine] = useState(false)
   const [previewScreenPos, setPreviewScreenPos] = useState(0)
   const [previewWorldPos, setPreviewWorldPos] = useState(0)
+  const previewWorldPosRef = useRef(0)
 
   const previewStyle = useMemo(() => {
-    const pos = previewScreenPos
     const border = `1px ${palette.guideLineStyle ?? 'dashed'} ${palette.guideLineColor}`
-    if (vertical) {
-      return { left: `${pos}px`, top: 0, height: '100%', width: '1px', borderLeft: border }
-    }
-    return { top: `${pos}px`, left: 0, width: '100%', height: '1px', borderBottom: border }
+    return axisLineStyle(previewScreenPos, vertical, '100%', border)
   }, [previewScreenPos, vertical, palette.guideLineColor, palette.guideLineStyle])
 
   const updatePreview = useCallback(
-    (e: MouseEvent): number | null => {
+    (e: MouseEvent) => {
       const rect = canvasRef.current?.getBoundingClientRect()
-      if (!rect) return null
+      if (!rect) return
 
       const screenPos = vertical ? e.clientX - rect.left : e.clientY - rect.top
       const offsetVal = vertical ? offset.x : offset.y
       const worldPos = snapToTick((screenPos - offsetVal) / scale, scale)
 
+      // 同步 ref 供 document 事件处理器读取，避免异步状态延迟
+      previewWorldPosRef.current = worldPos
       setPreviewScreenPos(worldPos * scale + offsetVal)
       setPreviewWorldPos(worldPos)
-      return worldPos
     },
     [vertical, offset, scale]
-  )
-
-  const previewWorldPosRef = useRef(previewWorldPos)
-  useEffect(() => {
-    previewWorldPosRef.current = previewWorldPos
-  }, [previewWorldPos])
-
-  const updatePreviewWithRef = useCallback(
-    (e: MouseEvent) => {
-      // 立即同步 ref，避免 useEffect 延迟
-      const worldPos = updatePreview(e)
-      if (worldPos !== null) {
-        previewWorldPosRef.current = worldPos
-      }
-    },
-    [updatePreview]
   )
 
   const handlePointerDown = useCallback(
@@ -163,10 +143,10 @@ const RulerComponent = ({
       if (lockLine) return
       e.stopPropagation()
       setIsCreatingLine(true)
-      updatePreviewWithRef(e.nativeEvent)
+      updatePreview(e.nativeEvent)
 
       const onMove = (moveEvent: MouseEvent) => {
-        updatePreviewWithRef(moveEvent)
+        updatePreview(moveEvent)
       }
 
       const onUp = () => {
@@ -176,8 +156,7 @@ const RulerComponent = ({
         const worldPos = previewWorldPosRef.current
         const limit = vertical ? canvasWidth : canvasHeight
         const offsetVal = vertical ? offset.x : offset.y
-        const screenPos = worldPos * scale + offsetVal
-        if (!isOutOfCanvas(worldPos, limit) && !isOverRuler(screenPos, thick)) {
+        if (!isDeletePosition(worldPos, scale, offsetVal, limit, thick)) {
           onAddLine?.({
             orientation: vertical ? 'v' : 'h',
             position: Math.round(worldPos),
@@ -192,7 +171,7 @@ const RulerComponent = ({
       document.addEventListener('mousemove', onMove)
       document.addEventListener('mouseup', onUp)
     },
-    [lockLine, vertical, canvasWidth, canvasHeight, onAddLine, updatePreviewWithRef, scale, offset, thick]
+    [lockLine, vertical, canvasWidth, canvasHeight, onAddLine, updatePreview, scale, offset, thick]
   )
 
   return (

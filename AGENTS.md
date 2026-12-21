@@ -69,6 +69,7 @@ react-sketch-ruler
 │   │   │   │   ├── index.tsx       # SketchRule 主组件（forwardRef + useImperativeHandle）
 │   │   │   │   ├── RulerWrapper.tsx# 标尺容器（横/纵）
 │   │   │   │   ├── RulerLine.tsx   # 单条参考线渲染与交互
+│   │   │   │   ├── utils.ts        # 刻度吸附、参考线样式与删除区域等公共工具
 │   │   │   │   ├── index.less      # 组件样式
 │   │   │   │   └── cornerImg64.ts  # 左上角眼睛图标 Base64
 │   │   │   ├── minimap/
@@ -84,13 +85,13 @@ react-sketch-ruler
 │   │   │   │   └── index.ts       # definePlugin 辅助函数 + 核心类型重导出
 │   │   │   └── global.d.ts        # *.less 模块声明
 │   │   ├── test/
-│   │   │   ├── sketch-ruler.spec.tsx      # 主组件测试
-│   │   │   ├── use-canvas-transform.spec.ts
-│   │   │   ├── use-guide-lines.spec.ts
-│   │   │   ├── use-input-manager.spec.ts
-│   │   │   ├── use-ruler-scale.spec.ts
-│   │   │   ├── use-sketch-ruler.spec.ts
-│   │   │   └── use-snap-detection.spec.ts # Hooks 测试
+│   │   │   ├── sketch-ruler.spec.tsx       # 主组件测试
+│   │   │   ├── ruler-wrapper.spec.tsx      # 标尺容器与参考线交互测试
+│   │   │   ├── ruler-line.spec.tsx         # 参考线组件测试
+│   │   │   ├── useCanvasTransform.spec.tsx # Hooks 测试
+│   │   │   ├── useRulerScale.spec.tsx
+│   │   │   ├── useSketchRuler.spec.tsx
+│   │   │   └── useSnapDetection.spec.tsx
 │   │   ├── vite.config.ts         # 库构建配置
 │   │   ├── tsconfig.json          # 继承 ../../tsconfig.common.json
 │   │   └── package.json           # 包名 react-sketch-ruler

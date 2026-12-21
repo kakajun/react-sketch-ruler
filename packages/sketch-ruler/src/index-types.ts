@@ -1,4 +1,3 @@
-import type { RefObject } from 'react'
 import type {
   TransformEngine,
   TransformState,
@@ -20,10 +19,8 @@ export interface PaletteType {
   borderColor?: string
   shadowColor?: string
   fontShadowColor?: string
-  cornerActiveColor?: string
   /** 参考线样式（CSS border-style，如 dashed / solid / dotted），默认 dashed */
   guideLineStyle?: string
-  labelFormat?: (value: number) => string
 }
 
 export interface FinalPaletteType {
@@ -129,16 +126,6 @@ export interface LineProps {
   isInScale?: boolean
   onUpdate?: (id: string, position: number) => void
   onDelete?: (id: string) => void
-}
-
-export interface CanvasProps {
-  marks: any[]
-  palette: FinalPaletteType
-  vertical: boolean
-  thick: number
-  width: number
-  height: number
-  ratio?: number
 }
 
 export interface SketchRulerMethods {

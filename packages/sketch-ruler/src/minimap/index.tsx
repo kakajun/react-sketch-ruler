@@ -89,11 +89,8 @@ const Minimap: React.FC<MinimapProps> = ({
 
   const handleCanvasPointerDown = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
-      if (!engine.canPan()) {
-        startDrag(e, 'canvas', false)
-        return
-      }
-      startDrag(e, 'canvas', true)
+      // 不能平移时仍跟踪拖拽，pointerup 再判断是否为 click
+      startDrag(e, 'canvas', engine.canPan())
     },
     [engine]
   )
@@ -101,8 +98,7 @@ const Minimap: React.FC<MinimapProps> = ({
   const handleViewportPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       e.stopPropagation()
-      if (!engine.canPan()) return
-      startDrag(e, 'viewport', true)
+      if (engine.canPan()) startDrag(e, 'viewport', true)
     },
     [engine]
   )
@@ -117,7 +113,6 @@ const Minimap: React.FC<MinimapProps> = ({
 
       let accDx = 0
       let accDy = 0
-      let hasMoved = false
       let skipClick = false
 
       let pendingTargetX = viewportX
@@ -151,9 +146,6 @@ const Minimap: React.FC<MinimapProps> = ({
 
         if (Math.abs(accDx) > 3 || Math.abs(accDy) > 3) {
           skipClick = true
-          if (!hasMoved && canMove) {
-            hasMoved = true
-          }
         }
 
         if (canMove) {

@@ -1,6 +1,6 @@
 import React from 'react'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
-import { describe, test, expect, vi } from 'vitest'
+import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { SketchRule } from '../src/index'
 
 describe('SketchRule integration', () => {
@@ -216,5 +216,68 @@ describe('SketchRule integration', () => {
     await new Promise((r) => setTimeout(r, 50))
     const emitted1After = onUpdateScale1.mock.calls.length
     expect(emitted1After).toBe(emitted1Before)
+  })
+
+  // 缩放动画期间，外部把 onUpdateScale 上报的值回写为 scale prop 不应把引擎拉回旧值（否则画布会跳跃/回弹）
+  test('scale prop mirrored from onUpdateScale does not snap zoom animation back', async () => {
+    vi.useFakeTimers()
+    try {
+      const ref = React.createRef<any>()
+      let reportedScale = 1
+      let syncScaleToParent: ((s: number) => void) | null = null
+
+      const Controlled = () => {
+        const [scale, setScale] = React.useState(1)
+        syncScaleToParent = setScale
+        return (
+          <SketchRule
+            ref={ref}
+            scale={scale}
+            width={800}
+            height={600}
+            canvasWidth={800}
+            canvasHeight={600}
+            autoCenter={false}
+            enableAnimation={true}
+            selfHandle={true}
+            onUpdateScale={(s) => {
+              reportedScale = s
+            }}
+          >
+            <div style={{ width: '800px', height: '600px' }} />
+          </SketchRule>
+        )
+      }
+
+      render(<Controlled />)
+      const engine = ref.current?.engine as any
+      expect(engine).toBeTruthy()
+
+      act(() => {
+        engine.setTransform({ scale: 2 })
+      })
+      expect(engine.targetState.scale).toBe(2)
+
+      // 推进两帧动画，模拟引擎连续产生中间状态
+      await act(async () => {
+        vi.advanceTimersByTime(16)
+      })
+      const firstReported = reportedScale
+      expect(firstReported).toBeGreaterThan(1)
+      expect(firstReported).toBeLessThan(2)
+
+      await act(async () => {
+        vi.advanceTimersByTime(16)
+      })
+
+      // 父组件延迟把第一帧上报的旧值回写为 scale prop（模拟 onUpdateScale → setState 的异步回声）
+      await act(async () => {
+        syncScaleToParent?.(firstReported)
+      })
+
+      expect(engine.targetState.scale).toBeCloseTo(2, 6)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

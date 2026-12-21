@@ -1,7 +1,5 @@
 import { useMemo } from 'react'
-import { SnapEngine } from '@sketch-ruler/core'
-import type { SnapResult, SnapRule } from '@sketch-ruler/core'
-import type { GuideLine } from '@sketch-ruler/core'
+import { SnapEngine, type GuideLine, type SnapResult } from '@sketch-ruler/core'
 
 export type { SnapResult, SnapRule, SnapTarget } from '@sketch-ruler/core'
 

@@ -1,7 +1,7 @@
 import { useState, useCallback, useMemo } from 'react'
-import type { GuideLine } from '@sketch-ruler/core'
 import { useCanvasTransform } from './useCanvasTransform'
 import { useGuideLines, lineTypeToGuideLines } from './useGuideLines'
+import { splitGuideLines } from '../sketch-ruler/utils'
 import type { LineType, ZoomMode, PaletteType } from '../index-types'
 
 export { lineTypeToGuideLines }
@@ -36,29 +36,23 @@ export function useSketchRuler(options: UseSketchRulerOptions = {}) {
     scale: initialScale = 1,
     palette,
     lines: initialLines = { h: [], v: [] },
-    snapThreshold = 5,
-    lockLine = false,
     minZoom = 0.1,
     maxZoom = 10,
     zoomStep = 0.25,
     autoCenter = true,
-    showRuler = true,
     initialOffset,
     enableAnimation = false
   } = options
 
-  const rectWidth = width
-  const rectHeight = height
-
   const { engine, scale, offset, setTransform, panBy, zoomBy, zoomTo, reset } = useCanvasTransform({
-    initialScale: initialScale,
-    initialOffset: initialOffset ? { x: initialOffset.x, y: initialOffset.y } : { x: 0, y: 0 },
+    initialScale,
+    initialOffset,
     minZoom,
     maxZoom,
     enableAnimation,
     autoCenter,
     canvasSize: { width: canvasWidth, height: canvasHeight },
-    viewportSize: { width: rectWidth, height: rectHeight },
+    viewportSize: { width, height },
     paddingRatio: 0.2
   })
 
@@ -66,12 +60,8 @@ export function useSketchRuler(options: UseSketchRulerOptions = {}) {
 
   const { guideLines, addLine, removeLine, updateLine } = useGuideLines(undefined, initialLines)
 
-  const horizontalLines = useMemo(
-    () => guideLines.filter((l) => l.orientation === 'h' && l.visible !== false),
-    [guideLines]
-  )
-  const verticalLines = useMemo(
-    () => guideLines.filter((l) => l.orientation === 'v' && l.visible !== false),
+  const { h: horizontalLines, v: verticalLines } = useMemo(
+    () => splitGuideLines(guideLines),
     [guideLines]
   )
 
@@ -91,17 +81,20 @@ export function useSketchRuler(options: UseSketchRulerOptions = {}) {
     }
   }, [palette])
 
+  const zoomAtCenter = useCallback(
+    (delta: number) => {
+      zoomBy(delta, width / 2, height / 2)
+    },
+    [zoomBy, width, height]
+  )
+
   const zoomIn = useCallback(() => {
-    const cx = rectWidth / 2
-    const cy = rectHeight / 2
-    zoomBy(zoomStep, cx, cy)
-  }, [zoomBy, zoomStep, rectWidth, rectHeight])
+    zoomAtCenter(zoomStep)
+  }, [zoomAtCenter, zoomStep])
 
   const zoomOut = useCallback(() => {
-    const cx = rectWidth / 2
-    const cy = rectHeight / 2
-    zoomBy(-zoomStep, cx, cy)
-  }, [zoomBy, zoomStep, rectWidth, rectHeight])
+    zoomAtCenter(-zoomStep)
+  }, [zoomAtCenter, zoomStep])
 
   const setZoomMode = useCallback((mode: ZoomMode) => {
     setZoomModeState(mode)
@@ -111,8 +104,8 @@ export function useSketchRuler(options: UseSketchRulerOptions = {}) {
     engine,
     scale,
     offset,
-    rectWidth,
-    rectHeight,
+    rectWidth: width,
+    rectHeight: height,
     zoomMode,
     guideLines,
     horizontalLines,

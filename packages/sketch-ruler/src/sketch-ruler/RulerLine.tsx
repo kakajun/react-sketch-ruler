@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo, memo, useRef } from 'react'
-import { snapToTick, isOutOfCanvas, isOverRuler } from './utils'
+import { snapToTick, isDeletePosition, axisLineStyle } from './utils'
 import type { LineProps } from '../index-types'
 
 const RulerLineComponent = ({
@@ -26,29 +26,14 @@ const RulerLineComponent = ({
   const pos = line.position * scale + offset
 
   const style = useMemo(() => {
-    const cursor = line.locked || lockLine ? 'default' : vertical ? 'ew-resize' : 'ns-resize'
-    const pointerEvents: 'auto' | 'none' = line.locked || lockLine || isInScale ? 'none' : 'auto'
+    const locked = line.locked || lockLine
+    const cursor = locked ? 'default' : vertical ? 'ew-resize' : 'ns-resize'
+    const pointerEvents: 'auto' | 'none' = locked || isInScale ? 'none' : 'auto'
     const border = `1px ${palette.guideLineStyle ?? 'dashed'} ${palette.guideLineColor}`
-    if (vertical) {
-      return {
-        left: `${pos}px`,
-        top: 0,
-        height: `${height}px`,
-        width: '1px',
-        borderLeft: border,
-        cursor,
-        pointerEvents
-      }
-    }
-    return {
-      top: `${pos}px`,
-      left: 0,
-      width: `${width}px`,
-      height: '1px',
-      borderBottom: border,
+    return axisLineStyle(pos, vertical, vertical ? `${height}px` : `${width}px`, border, {
       cursor,
       pointerEvents
-    }
+    })
   }, [
     pos,
     vertical,
@@ -64,8 +49,7 @@ const RulerLineComponent = ({
   const labelText = useMemo(() => {
     if (draggingPos !== null) {
       const limit = vertical ? canvasWidth : canvasHeight
-      const screenPos = draggingPos * scale + offset
-      if (isOutOfCanvas(draggingPos, limit) || isOverRuler(screenPos, thick)) {
+      if (isDeletePosition(draggingPos, scale, offset, limit, thick)) {
         return deleteLabel
       }
     }
@@ -89,13 +73,10 @@ const RulerLineComponent = ({
 
         setDraggingPos(newPos)
 
-        // 越界检测：记录是否拖出画布外，等鼠标放开时再删除
+        // 越界或拖回标尺区域时，等鼠标放开时再删除；位置始终更新，让线可以跟随鼠标移出画布
         const limit = vertical ? canvasWidth : canvasHeight
-        // 标尺区域检测：参考线被拖回到标尺区域（screenPos ≤ thick）也应删除
-        const screenPos = newPos * scale + offset
-        shouldDelete = isOutOfCanvas(newPos, limit) || isOverRuler(screenPos, thick)
+        shouldDelete = isDeletePosition(newPos, scale, offset, limit, thick)
 
-        // 始终更新位置，让线可以跟随鼠标移出画布
         onUpdate?.(lineRef.current.id, Math.round(newPos))
       }
 
@@ -111,7 +92,7 @@ const RulerLineComponent = ({
       document.addEventListener('mousemove', onMove)
       document.addEventListener('mouseup', onUp)
     },
-    [lockLine, vertical, scale, offset, width, height, thick, onUpdate, onDelete]
+    [lockLine, vertical, scale, offset, canvasWidth, canvasHeight, thick, onUpdate, onDelete]
   )
 
   return (

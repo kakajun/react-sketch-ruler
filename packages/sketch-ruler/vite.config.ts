@@ -2,11 +2,13 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import dts from 'vite-plugin-dts'
 import { resolve } from 'path'
-import pkg from '../../package.json'
+import pkg from '../../package.json' with { type: 'json' }
 
 const banner = `/*!${pkg.name} v${pkg.version}${new Date().getFullYear()}年${
   new Date().getMonth() + 1
 }月${new Date()}制作*/`
+
+const rootDir = import.meta.dirname
 
 export default defineConfig({
   define: {
@@ -16,10 +18,10 @@ export default defineConfig({
     react({ jsxRuntime: 'classic' }),
     dts({
       bundleTypes: true,
-      tsconfigPath: resolve(__dirname, 'tsconfig.json'),
-      entryRoot: resolve(__dirname, 'src'),
-      include: [resolve(__dirname, 'src')],
-      exclude: [resolve(__dirname, 'vite.config.ts')]
+      tsconfigPath: resolve(rootDir, 'tsconfig.json'),
+      entryRoot: resolve(rootDir, 'src'),
+      include: [resolve(rootDir, 'src')],
+      exclude: [resolve(rootDir, 'vite.config.ts')]
     })
   ],
   build: {
@@ -27,7 +29,7 @@ export default defineConfig({
     minify: true,
     sourcemap: true,
     lib: {
-      entry: resolve(__dirname, 'src/index.tsx'),
+      entry: resolve(rootDir, 'src/index.tsx'),
       name: 'SketchRuler',
       fileName: (format) => {
         if (format === 'umd') return 'index.umd.cjs'
