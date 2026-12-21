@@ -31,6 +31,7 @@ const ZOOM_PRESETS = [0.1, 0.25, 0.33, 0.5, 0.66, 1, 1.5, 2, 3, 4, 6, 8, 16]
 const DEFAULT_LINES: { h: number[]; v: number[] } = { h: [], v: [] }
 const DEFAULT_SHADOW = { x: 0, y: 0, width: 0, height: 0 }
 const DEFAULT_INITIAL_OFFSET = { x: 0, y: 0 }
+const NOOP = (): void => {}
 
 const usePaletteConfig = (palette: PaletteType | undefined) => {
   return useMemo(() => {
@@ -56,7 +57,8 @@ const usePaletteConfig = (palette: PaletteType | undefined) => {
       hoverColor: mapped.hoverColor!,
       borderColor: mapped.borderColor!,
       shadowColor: mapped.shadowColor!,
-      fontShadowColor: mapped.fontShadowColor!
+      fontShadowColor: mapped.fontShadowColor!,
+      guideLineStyle: palette?.guideLineStyle ?? 'dashed'
     }
   }, [palette])
 }
@@ -310,37 +312,46 @@ const SketchRule = React.forwardRef<SketchRulerMethods, SketchRulerProps>(
       return { x: rect.width / 2, y: rect.height / 2 }
     }, [])
 
-    const zoomIn = useCallback(async () => {
-      const { x: cx, y: cy } = getPointerOrigin()
-      const from = scale
-      const to = from + zoomStep
-      const allowed = await pluginManagerRef.current.beforeZoom({
-        from,
-        to,
-        center: { x: cx, y: cy },
-        cancel: () => {}
-      })
-      if (allowed) {
-        zoomBy(zoomStep, cx, cy)
-        pluginManagerRef.current.afterZoom({ from, to, center: { x: cx, y: cy } })
-      }
-    }, [zoomBy, zoomStep, getPointerOrigin, scale])
+    /** 统一缩放流程：beforeZoom 钩子 → 应用缩放 → afterZoom 钩子 */
+    const applyZoom = useCallback(
+      async (
+        computeTo: (from: number) => number,
+        commit: (cx: number, cy: number) => void
+      ): Promise<void> => {
+        const { x: cx, y: cy } = getPointerOrigin()
+        const from = scale
+        const to = computeTo(from)
+        const allowed = await pluginManagerRef.current.beforeZoom({
+          from,
+          to,
+          center: { x: cx, y: cy },
+          cancel: NOOP
+        })
+        if (allowed) {
+          commit(cx, cy)
+          pluginManagerRef.current.afterZoom({ from, to, center: { x: cx, y: cy } })
+        }
+      },
+      [getPointerOrigin, scale]
+    )
 
-    const zoomOut = useCallback(async () => {
-      const { x: cx, y: cy } = getPointerOrigin()
-      const from = scale
-      const to = from - zoomStep
-      const allowed = await pluginManagerRef.current.beforeZoom({
-        from,
-        to,
-        center: { x: cx, y: cy },
-        cancel: () => {}
-      })
-      if (allowed) {
-        zoomBy(-zoomStep, cx, cy)
-        pluginManagerRef.current.afterZoom({ from, to, center: { x: cx, y: cy } })
-      }
-    }, [zoomBy, zoomStep, getPointerOrigin, scale])
+    const zoomIn = useCallback(
+      () =>
+        applyZoom(
+          (s) => s + zoomStep,
+          (cx, cy) => zoomBy(zoomStep, cx, cy)
+        ),
+      [applyZoom, zoomBy, zoomStep]
+    )
+
+    const zoomOut = useCallback(
+      () =>
+        applyZoom(
+          (s) => s - zoomStep,
+          (cx, cy) => zoomBy(-zoomStep, cx, cy)
+        ),
+      [applyZoom, zoomBy, zoomStep]
+    )
 
     const handleCornerClick = () => {
       const next = !showReferLine
@@ -356,23 +367,15 @@ const SketchRule = React.forwardRef<SketchRulerMethods, SketchRulerProps>(
     )
 
     const zoomToPreset = useCallback(
-      async (preset: number) => {
+      (preset: number) => {
         const target =
           ZOOM_PRESETS.find((p) => p >= preset) ?? ZOOM_PRESETS[ZOOM_PRESETS.length - 1]
-        const { x: cx, y: cy } = getPointerOrigin()
-        const from = scale
-        const allowed = await pluginManagerRef.current.beforeZoom({
-          from,
-          to: target,
-          center: { x: cx, y: cy },
-          cancel: () => {}
-        })
-        if (allowed) {
-          zoomTo(target, cx, cy)
-          pluginManagerRef.current.afterZoom({ from, to: target, center: { x: cx, y: cy } })
-        }
+        return applyZoom(
+          () => target,
+          (cx, cy) => zoomTo(target, cx, cy)
+        )
       },
-      [zoomTo, getPointerOrigin, scale]
+      [applyZoom, zoomTo]
     )
 
     useImperativeHandle(ref, () => ({

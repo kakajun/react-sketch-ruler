@@ -86,6 +86,7 @@ export function useSketchRuler(options: UseSketchRulerOptions = {}) {
       hoverColor: '#fff',
       borderColor: '#eeeeef',
       shadowColor: '#e9f7fe',
+      guideLineStyle: 'dashed',
       ...palette
     }
   }, [palette])

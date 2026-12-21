@@ -18,7 +18,7 @@ const Basic2: React.FC = () => {
     canvasWidth: 1000,
     canvasHeight: 500,
     showRuler: true,
-    palette: { bgColor: 'transparent', guideLineStyle: 'dashed' },
+    palette: { bgColor: 'transparent' },
     isShowReferLine: true,
     autoCenter: false,
     initialOffset: { x: 100, y: 50 },

@@ -175,4 +175,22 @@ describe('RulerLine', () => {
 
     expect(onDelete).toHaveBeenCalledWith('v-1')
   })
+
+  test('applies custom guideLineStyle from palette', () => {
+    const { container } = render(
+      <RulerLine
+        line={{ id: 'h-1', position: 100, orientation: 'h', visible: true, locked: false } as any}
+        scale={1}
+        offset={0}
+        palette={{ ...defaultPalette, guideLineStyle: 'solid' }}
+        vertical={false}
+        canvasWidth={800}
+        canvasHeight={600}
+      />
+    )
+
+    const line = container.querySelector('.line') as HTMLElement
+    expect(line).toBeTruthy()
+    expect(line.style.borderBottomStyle).toBe('solid')
+  })
 })

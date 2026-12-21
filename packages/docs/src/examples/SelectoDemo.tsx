@@ -30,8 +30,7 @@ const SelectoDemo: React.FC = () => {
         }
       : {
           bgColor: 'transparent',
-          guideLineColor: '#51d6a9',
-          guideLineStyle: 'dashed'
+          guideLineColor: '#51d6a9'
         }
   }, [isBlack])
 

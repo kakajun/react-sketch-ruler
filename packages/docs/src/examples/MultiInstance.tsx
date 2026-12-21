@@ -215,7 +215,7 @@ const MultiInstance: React.FC = () => {
                 thick={20}
                 lines={activeLines}
                 autoCenter={true}
-                palette={{ bgColor: 'transparent', guideLineStyle: 'dashed' }}
+                palette={{ bgColor: 'transparent' }}
                 isShowReferLine={true}
                 onZoomChange={handleZoomChange}
                 onUpdateLines={handleLinesChange}

@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo, memo, useRef } from 'react'
-import { getTickConfig } from '@sketch-ruler/core'
+import { snapToTick, isOutOfCanvas, isOverRuler } from './utils'
 import type { LineProps } from '../index-types'
 
 const RulerLineComponent = ({
@@ -28,13 +28,14 @@ const RulerLineComponent = ({
   const style = useMemo(() => {
     const cursor = line.locked || lockLine ? 'default' : vertical ? 'ew-resize' : 'ns-resize'
     const pointerEvents: 'auto' | 'none' = line.locked || lockLine || isInScale ? 'none' : 'auto'
+    const border = `1px ${palette.guideLineStyle ?? 'dashed'} ${palette.guideLineColor}`
     if (vertical) {
       return {
         left: `${pos}px`,
         top: 0,
         height: `${height}px`,
         width: '1px',
-        borderLeft: `1px dashed ${palette.guideLineColor}`,
+        borderLeft: border,
         cursor,
         pointerEvents
       }
@@ -44,19 +45,27 @@ const RulerLineComponent = ({
       left: 0,
       width: `${width}px`,
       height: '1px',
-      borderBottom: `1px dashed ${palette.guideLineColor}`,
+      borderBottom: border,
       cursor,
       pointerEvents
     }
-  }, [pos, vertical, palette.guideLineColor, line.locked, lockLine, width, height, isInScale])
+  }, [
+    pos,
+    vertical,
+    palette.guideLineColor,
+    palette.guideLineStyle,
+    line.locked,
+    lockLine,
+    width,
+    height,
+    isInScale
+  ])
 
   const labelText = useMemo(() => {
     if (draggingPos !== null) {
       const limit = vertical ? canvasWidth : canvasHeight
-      const isOutOfCanvas = draggingPos < 0 || draggingPos > limit
       const screenPos = draggingPos * scale + offset
-      const isOverRuler = screenPos <= thick
-      if (isOutOfCanvas || isOverRuler) {
+      if (isOutOfCanvas(draggingPos, limit) || isOverRuler(screenPos, thick)) {
         return deleteLabel
       }
     }
@@ -76,28 +85,15 @@ const RulerLineComponent = ({
 
       const onMove = (moveEvent: MouseEvent) => {
         const currentMouse = vertical ? moveEvent.clientX : moveEvent.clientY
-        const delta = (currentMouse - startMouse) / scale
-        let newPos = startPos + delta
-
-        // 吸附到最近主刻度（基于当前缩放级别的刻度间隔，不依赖可见刻度数组）
-        const snapThreshold = 10 / scale
-        const interval = getTickConfig(scale).interval
-        const gridPos = Math.round(newPos / interval) * interval
-        const dist = Math.abs(newPos - gridPos)
-        if (dist < snapThreshold) {
-          newPos = gridPos
-        }
+        const newPos = snapToTick(startPos + (currentMouse - startMouse) / scale, scale)
 
         setDraggingPos(newPos)
 
         // 越界检测：记录是否拖出画布外，等鼠标放开时再删除
         const limit = vertical ? canvasWidth : canvasHeight
-        const isOutOfCanvas = newPos < 0 || newPos > limit
         // 标尺区域检测：参考线被拖回到标尺区域（screenPos ≤ thick）也应删除
         const screenPos = newPos * scale + offset
-        const isOverRuler = screenPos <= thick
-
-        shouldDelete = isOutOfCanvas || isOverRuler
+        shouldDelete = isOutOfCanvas(newPos, limit) || isOverRuler(screenPos, thick)
 
         // 始终更新位置，让线可以跟随鼠标移出画布
         onUpdate?.(lineRef.current.id, Math.round(newPos))

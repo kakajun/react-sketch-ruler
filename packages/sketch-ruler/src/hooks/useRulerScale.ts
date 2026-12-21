@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { computeScaleMarks, getTickConfig, applyHysteresis } from '@sketch-ruler/core'
+import { computeScaleMarks, getTickConfig } from '@sketch-ruler/core'
 
 export function useRulerScale(
   scale: number,

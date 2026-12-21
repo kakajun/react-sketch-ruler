@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef, memo, useCallback } from 'react'
 import type { GuideLine } from '@sketch-ruler/core'
 import { Canvas2DRenderer } from '@sketch-ruler/canvas'
-import { computeScaleMarks, getTickConfig } from '@sketch-ruler/core'
+import { computeScaleMarks } from '@sketch-ruler/core'
 import RulerLine from './RulerLine'
+import { snapToTick, isOutOfCanvas, isOverRuler } from './utils'
 import type { RulerWrapperProps, FinalPaletteType } from '../index-types'
 
 const RulerComponent = ({
@@ -118,34 +119,25 @@ const RulerComponent = ({
 
   const previewStyle = useMemo(() => {
     const pos = previewScreenPos
-    const border = `1px dashed ${palette.guideLineColor}`
+    const border = `1px ${palette.guideLineStyle ?? 'dashed'} ${palette.guideLineColor}`
     if (vertical) {
       return { left: `${pos}px`, top: 0, height: '100%', width: '1px', borderLeft: border }
     }
     return { top: `${pos}px`, left: 0, width: '100%', height: '1px', borderBottom: border }
-  }, [previewScreenPos, vertical, palette.guideLineColor])
+  }, [previewScreenPos, vertical, palette.guideLineColor, palette.guideLineStyle])
 
   const updatePreview = useCallback(
-    (e: MouseEvent) => {
+    (e: MouseEvent): number | null => {
       const rect = canvasRef.current?.getBoundingClientRect()
-      if (!rect) return
+      if (!rect) return null
 
       const screenPos = vertical ? e.clientX - rect.left : e.clientY - rect.top
       const offsetVal = vertical ? offset.x : offset.y
-      let worldPos = (screenPos - offsetVal) / scale
-
-      // 吸附检测：吸附到最近主刻度（基于当前缩放级别的刻度间隔，不依赖可见刻度数组）
-      const snapThreshold = 10 / scale
-      const interval = getTickConfig(scale).interval
-      const gridPos = Math.round(worldPos / interval) * interval
-      const dist = Math.abs(worldPos - gridPos)
-
-      if (dist < snapThreshold) {
-        worldPos = gridPos
-      }
+      const worldPos = snapToTick((screenPos - offsetVal) / scale, scale)
 
       setPreviewScreenPos(worldPos * scale + offsetVal)
       setPreviewWorldPos(worldPos)
+      return worldPos
     },
     [vertical, offset, scale]
   )
@@ -157,23 +149,13 @@ const RulerComponent = ({
 
   const updatePreviewWithRef = useCallback(
     (e: MouseEvent) => {
-      updatePreview(e)
       // 立即同步 ref，避免 useEffect 延迟
-      const rect = canvasRef.current?.getBoundingClientRect()
-      if (!rect) return
-      const screenPos = vertical ? e.clientX - rect.left : e.clientY - rect.top
-      const offsetVal = vertical ? offset.x : offset.y
-      let worldPos = (screenPos - offsetVal) / scale
-      const snapThreshold = 10 / scale
-      const interval = getTickConfig(scale).interval
-      const gridPos = Math.round(worldPos / interval) * interval
-      const dist = Math.abs(worldPos - gridPos)
-      if (dist < snapThreshold) {
-        worldPos = gridPos
+      const worldPos = updatePreview(e)
+      if (worldPos !== null) {
+        previewWorldPosRef.current = worldPos
       }
-      previewWorldPosRef.current = worldPos
     },
-    [updatePreview, vertical, offset, scale]
+    [updatePreview]
   )
 
   const handlePointerDown = useCallback(
@@ -195,8 +177,7 @@ const RulerComponent = ({
         const limit = vertical ? canvasWidth : canvasHeight
         const offsetVal = vertical ? offset.x : offset.y
         const screenPos = worldPos * scale + offsetVal
-        const isOverRuler = screenPos <= thick
-        if (worldPos >= 0 && worldPos <= limit && !isOverRuler) {
+        if (!isOutOfCanvas(worldPos, limit) && !isOverRuler(screenPos, thick)) {
           onAddLine?.({
             orientation: vertical ? 'v' : 'h',
             position: Math.round(worldPos),

@@ -25,9 +25,8 @@ const MoveblePage: React.FC = () => {
     showRuler: true,
     palette: {
       bgColor: 'transparent',
-      guideLineColor: '#51d6a9',
-      guideLineStyle: 'dashed'
-    } as any,
+      guideLineColor: '#51d6a9'
+    },
     shadow: {
       x: 0,
       y: 0,
@@ -59,8 +58,7 @@ const MoveblePage: React.FC = () => {
           }
         : {
             bgColor: 'transparent',
-            guideLineColor: '#51d6a9',
-            guideLineStyle: 'dashed'
+            guideLineColor: '#51d6a9'
           }
     }))
   }, [appearance])

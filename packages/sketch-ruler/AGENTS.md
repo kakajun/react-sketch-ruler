@@ -36,8 +36,6 @@
 | `borderColor` | `#eeeeef` |
 | `shadowColor` | `#e9f7fe` |
 | `guideLineStyle` | `'dashed'` |
-| `guideLineWidth` | `1` |
-| `labelEnabled` | `true` |
 
 > `paddingRatio` 变更后会实时触发重新 fit 并更新画布位置（仅 `autoCenter=true` 时生效）。
 

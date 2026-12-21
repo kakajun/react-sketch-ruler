@@ -44,8 +44,7 @@ const CustomizeButtons: React.FC = () => {
       }
     : {
         bgColor: 'transparent',
-        guideLineColor: '#51d6a9',
-        guideLineStyle: 'dashed'
+        guideLineColor: '#51d6a9'
       }
 
   const rectStyle = {

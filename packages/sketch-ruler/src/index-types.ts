@@ -21,10 +21,8 @@ export interface PaletteType {
   shadowColor?: string
   fontShadowColor?: string
   cornerActiveColor?: string
+  /** 参考线样式（CSS border-style，如 dashed / solid / dotted），默认 dashed */
   guideLineStyle?: string
-  guideLineWidth?: number
-  labelEnabled?: boolean
-  labelPosition?: string
   labelFormat?: (value: number) => string
 }
 
@@ -39,6 +37,7 @@ export interface FinalPaletteType {
   borderColor: string
   shadowColor: string
   fontShadowColor: string
+  guideLineStyle?: string
 }
 
 export interface ShadowType {

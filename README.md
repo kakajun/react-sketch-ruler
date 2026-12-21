@@ -307,8 +307,6 @@ import {
 | shadowColor          | 阴影背景色     | `#e9f7fe`  |
 | fontShadowColor      | 阴影字体颜色   | `#106ebe`  |
 | guideLineStyle       | 参考线样式     | `'dashed'` |
-| guideLineWidth       | 参考线宽度     | `1`        |
-| labelEnabled         | 是否显示标签   | `true`     |
 
 ## Minimap API
 
