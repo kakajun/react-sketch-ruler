@@ -52,8 +52,8 @@
        ▼
 PluginManager (@sketch-ruler/core)
        │
-       ├── 生命周期钩子分发 (beforeZoom / afterZoom / beforePan / afterPan ...)
-       ├── 渲染器注册 (registerRenderer)
+       ├── 生命周期钩子分发 (组件层当前仅触发 beforeZoom / afterZoom / onLineCreate / onLineDelete / onLineMove)
+       ├── 渲染器注册 (registerRenderer，组件层尚未消费)
        └── API 注入 (getState / zoomBy / zoomTo / panBy / setTransform)
 ```
 
@@ -72,8 +72,8 @@ React 层仅在 `SketchRule` 组件内做两件事：
 
 2. **在核心操作前后调用 PluginManager 钩子**：
    - `zoomIn` / `zoomOut` / `zoomToPreset` → `beforeZoom` → 执行缩放 → `afterZoom`
-   - 滚轮缩放 → `beforeZoom` → `zoomTo` → `afterZoom`
    - 参考线创建/删除/移动 → `onLineCreate` / `onLineDelete` / `onLineMove`
+   - 注意：滚轮缩放、外部 `scale` prop 变化、拖拽/空格平移目前**不会**触发插件钩子（`InputManager` 的 `zoomInterceptor` / `panInterceptor` 未接入，`beforePan` / `afterPan` / `onSnap` 不会触发）
 
 ---
 
@@ -222,6 +222,8 @@ function App() {
 
 ## 自定义渲染器（RulerRenderer）
 
+> ⚠️ 当前 `<SketchRule>` 组件尚未消费 `PluginManager` 的渲染器：`RulerWrapper` 固定使用 `Canvas2DRenderer`，通过 `registerRenderer` 注册的渲染器**不会生效**。以下内容仅描述底层 `@sketch-ruler/core` 的能力，接入渲染器前需先在 React 层实现消费逻辑。
+
 插件可注册自定义标尺渲染器，替代默认的 Canvas 刻度绘制。
 
 ```ts
@@ -263,13 +265,13 @@ export const rendererPlugin = definePlugin(() => ({
 
 | 钩子 | 触发时机 | 是否可拦截 |
 | ---- | -------- | ---------- |
-| `beforeZoom` | `zoomIn` / `zoomOut` / `zoomToPreset` / 滚轮缩放 / propScale 变化 | ✅ 调用 `cancel()` |
-| `afterZoom` | 缩放完成后 | ❌ |
-| `beforePan` | 拖拽平移前 | ✅ 调用 `cancel()` |
-| `afterPan` | 拖拽平移后 | ❌ |
-| `onSnap` | 参考线吸附到刻度时 | ❌ |
+| `beforeZoom` | `zoomIn` / `zoomOut` / `zoomToPreset`（滚轮缩放、`scale` prop 变化不触发） | ✅ 调用 `cancel()` |
+| `afterZoom` | 缩放完成后（同上，仅命令式缩放） | ❌ |
+| `beforePan` | 组件层未接入，不会触发 | ✅ 调用 `cancel()` |
+| `afterPan` | 组件层未接入，不会触发 | ❌ |
+| `onSnap` | 组件层未接入，不会触发 | ❌ |
 | `onLineCreate` | 用户从标尺拖拽创建参考线后 | ❌ |
-| `onLineDelete` | 用户双击参考线删除后 | ❌ |
+| `onLineDelete` | 用户删除参考线（拖出画布/拖回标尺释放）后 | ❌ |
 | `onLineMove` | 用户拖拽移动参考线后 | ❌ |
 
 ---

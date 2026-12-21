@@ -13,9 +13,9 @@
 - ⚛️ React 18+ / 19+ 友好，完全基于 TypeScript
 - 🎯 内置 TransformEngine 变换引擎，零外部 panzoom 依赖
 - 🖱️ 多种缩放模式：鼠标中心、视口中心、内容中心
-- 📐 可配置参考线（拖拽创建、吸附、锁定）
+- 📐 可配置参考线（拖拽创建、刻度吸附、锁定）
 - 🗺️ 内置 Minimap 缩略图导航（支持拖拽视口、点击跳转）
-- 🔌 插件系统（生命周期钩子 + 自定义渲染器）
+- 🔌 插件系统（缩放与参考线生命周期钩子）
 - 🎨 动画支持：`ease-out` / `damped` / `exponential` / `direct`
 - 📦 平台与业务代码分离，通过 `children` 与 `slot="toolbar"` 插槽专注业务即可
 
@@ -55,7 +55,7 @@ import 'react-sketch-ruler/index.css'
 <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
 <script src="https://unpkg.com/react-sketch-ruler/lib/index.iife.js"></script>
-<link rel="stylesheet" href="https://unpkg.com/react-sketch-ruler/lib/style.css" />
+<link rel="stylesheet" href="https://unpkg.com/react-sketch-ruler/lib/index.css" />
 
 <script>
   const { SketchRule } = SketchRuler
@@ -76,7 +76,7 @@ UMD 格式兼容 CommonJS、AMD 和浏览器全局变量三种环境：
 <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
 <script src="https://unpkg.com/react-sketch-ruler/lib/index.umd.cjs"></script>
-<link rel="stylesheet" href="https://unpkg.com/react-sketch-ruler/lib/style.css" />
+<link rel="stylesheet" href="https://unpkg.com/react-sketch-ruler/lib/index.css" />
 
 <script>
   const { SketchRule } = SketchRuler
@@ -216,7 +216,12 @@ function App() {
 }
 ```
 
-插件支持以下生命周期钩子：`beforeZoom` / `afterZoom` / `beforePan` / `afterPan` / `onSnap` / `onLineCreate` / `onLineDelete` / `onLineMove`，以及自定义渲染器 `registerRenderer`。详见源码 `packages/sketch-ruler/AGENTS.md`。
+组件层当前支持以下插件钩子：
+
+- `beforeZoom` / `afterZoom`：由命令式缩放 API（`zoomIn` / `zoomOut` / `zoomToPreset`）触发。滚轮缩放与外部修改 `scale` prop 暂不触发。
+- `onLineCreate` / `onLineDelete` / `onLineMove`：参考线创建、删除、移动时触发。
+
+> 说明：底层 `@sketch-ruler/core` 的插件接口还包含 `beforePan` / `afterPan` / `onSnap` 与自定义渲染器 `registerRenderer`，但 `<SketchRule>` 组件当前尚未接入这些钩子（不会触发，渲染器也不会被使用）。详见源码 `packages/sketch-ruler/AGENTS.md`。
 
 ### Hooks
 
@@ -228,9 +233,12 @@ import {
   useCanvasTransform,
   useGuideLines,
   useInputManager,
+  useRulerScale,
   useSnapDetection
 } from 'react-sketch-ruler'
 ```
+
+> `useSnapDetection` 是独立的吸附 Hook（基于 `SnapEngine`，默认阈值 `5`），`<SketchRule>` 组件内部并未使用它；组件内参考线创建/拖动时吸附到刻度，阈值为屏幕 `10px`（`10 / scale`），不可配置。
 
 ## API
 
@@ -243,7 +251,7 @@ import {
 | canvasWidth | 画布宽度 | `number` | `700` |
 | canvasHeight | 画布高度 | `number` | `700` |
 | thick | 标尺厚度 | `number` | `16` |
-| scale | 缩放值（受控属性） | `number` | `1` |
+| scale | 缩放值（受控属性）；`autoCenter=true` 时初始值会被适配计算覆盖 | `number` | `1` |
 | showRuler | 是否显示标尺 | `boolean` | `true` |
 | isShowReferLine | 是否显示参考线 | `boolean` | `true` |
 | lines | 初始化参考线 | `{ h: number[]; v: number[] }` | `{ h: [], v: [] }` |
@@ -255,10 +263,9 @@ import {
 | maxZoom | 最大缩放 | `number` | `10` |
 | enableAnimation | 是否启用动画 | `boolean` | `false` |
 | animationMode | 动画模式 | `'direct' \| 'ease-out' \| 'damped' \| 'exponential'` | `'ease-out'` |
-| autoCenter | 初始化自动居中 | `boolean` | `true` |
-| paddingRatio | 自动居中边距比（`0~0.5`） | `number` | `0.2` |
+| autoCenter | 初始化自动居中（按 `paddingRatio` 适配画布） | `boolean` | `true` |
+| paddingRatio | 自动居中边距比（建议范围 `0~0.5`，代码不做范围限制） | `number` | `0.2` |
 | initialOffset | 初始偏移（autoCenter=false 时生效） | `{ x: number; y: number }` | `{ x:0, y:0 }` |
-| snapThreshold | 吸附阈值 | `number` | `5` |
 | lockLine | 是否锁定参考线 | `boolean` | `false` |
 | selfHandle | 自行处理输入事件 | `boolean` | `false` |
 | plugins | 插件列表 | `SketchRulerPlugin[]` | `[]` |
@@ -266,25 +273,24 @@ import {
 | eyeIcon | 左上角睁眼图标 Base64 | `string` | — |
 | closeEyeIcon | 左上角闭眼图标 Base64 | `string` | — |
 | deleteLabel | 删除参考线提示文字 | `string` | `'放开删除'` |
-| children | 画布内容与工具栏插槽 | `React.ReactNode` | — |
+| children | 画布内容与工具栏插槽（`slot="toolbar"` 或函数式 children 作为工具栏） | `React.ReactNode` | — |
 
 ### Callbacks
 
-| 回调                | 描述               | 参数                                     |
-| ------------------- | ------------------ | ---------------------------------------- |
-| onUpdateScale       | 缩放值变化         | `(scale: number) => void`                |
-| onZoomChange        | 缩放/平移变化      | `({ scale, x, y }) => void`              |
-| onUpdateLines       | 参考线变化         | `({ h: number[], v: number[] }) => void` |
-| onUpdateLockLine    | 参考线锁定状态变化 | `(lock: boolean) => void`                |
-| onHandleCornerClick | 左上角按钮点击     | `(showReferLine: boolean) => void`       |
+| 回调                | 描述                                     | 参数                                     |
+| ------------------- | ---------------------------------------- | ---------------------------------------- |
+| onUpdateScale       | 缩放或偏移变化时上报当前 scale           | `(scale: number) => void`                |
+| onZoomChange        | 缩放/平移变化时上报 `{ scale, x, y }`    | `({ scale, x, y }) => void`              |
+| onUpdateLines       | 参考线变化                               | `({ h: number[], v: number[] }) => void` |
+| onHandleCornerClick | 左上角按钮点击                           | `(showReferLine: boolean) => void`       |
 
 ### Ref
 
-通过 `ref` 可以调用以下方法：
+通过 `ref` 可以访问以下成员：
 
-| 方法                               | 描述                 |
+| 成员                               | 描述                 |
 | ---------------------------------- | -------------------- |
-| `engine`                           | TransformEngine 实例 |
+| `engine`（属性）                   | TransformEngine 实例 |
 | `setTransform({ x?, y?, scale? })` | 设置变换状态         |
 | `zoomIn()`                         | 放大                 |
 | `zoomOut()`                        | 缩小                 |
@@ -337,7 +343,7 @@ v3.x 是架构重构版本，与 [vue3-sketch-ruler](https://github.com/kakajun/
 | 变更项 | 2.x 写法 | 3.x 写法 | 说明 |
 | --- | --- | --- | --- |
 | **组件名** | `<SketchRule>` | `<SketchRule>`（保持不变） | — |
-| **导出方式** | `import SketchRule from 'react-sketch-ruler'` | `import { SketchRule } from 'react-sketch-ruler'` | 改为命名导出，仍保留默认导出兼容 |
+| **导出方式** | `import SketchRule from 'react-sketch-ruler'` | `import { SketchRule } from 'react-sketch-ruler'` | 改为命名导出（不再提供默认导出） |
 | **工具栏插槽** | 通过 `ref` 调用 | `slot="toolbar"` 子元素 | 在 `children` 中传入 `<div slot="toolbar">...</div>` |
 | **缩放事件** | `onZoomChange` / `updateScale` | `onUpdateScale` / `onZoomChange` | `onUpdateScale` 仅通知 scale；`onZoomChange` 返回 `{ scale, x, y }` |
 | **参考线事件** | `handleLine` | `onUpdateLines` | 统一回调命名风格 |
@@ -394,8 +400,8 @@ import { SketchRule } from 'react-sketch-ruler'
 ### 新增能力速览
 
 - **Minimap 缩略图**：独立组件，支持拖拽视口与点击跳转
-- **插件系统**：通过 `plugins` 属性注入生命周期钩子
-- **吸附引擎**：`snapThreshold` 配置参考线吸附阈值
+- **插件系统**：通过 `plugins` 属性注入缩放 / 参考线生命周期钩子
+- **吸附**：参考线创建与拖动时自动吸附刻度；底层提供 `SnapEngine` / `useSnapDetection` 供业务按需接入
 - **动画引擎**：`enableAnimation` + `animationMode` 实现平滑缩放/平移
 - **多实例支持**：每个 `SketchRule` 实例独立管理自己的 TransformEngine
 - **纯原生零依赖**：核心引擎 `@sketch-ruler/core` 纯原生实现，无需 panzoom 等第三方库
