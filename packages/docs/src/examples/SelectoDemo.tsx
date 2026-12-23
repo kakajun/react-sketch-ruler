@@ -73,7 +73,9 @@ const SelectoDemo: React.FC = () => {
       targets.some((t) => t === target || t.contains(target))
     ) {
       e.stop()
+      return
     }
+    setTargets([])
   }
 
   const onSelectEnd = (e: any) => {

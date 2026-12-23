@@ -10,12 +10,11 @@ export interface ReactSelectoRef {
 }
 
 const ReactSelecto = forwardRef<ReactSelectoRef, ReactSelectoProps>((props, ref) => {
-  const containerRef = useRef<HTMLDivElement>(null)
   const selectoRef = useRef<VanillaSelecto | null>(null)
+  const propsRef = useRef(props)
+  propsRef.current = props
 
   useEffect(() => {
-    if (!containerRef.current) return
-
     const options: Partial<SelectoOptions> = {}
     const optionKeys = [
       'dragContainer',
@@ -37,22 +36,13 @@ const ReactSelecto = forwardRef<ReactSelectoRef, ReactSelectoProps>((props, ref)
       }
     })
 
-    const selecto = new VanillaSelecto({
-      ...options,
-      portalContainer: containerRef.current
-    })
+    const selecto = new VanillaSelecto(options)
 
     selectoRef.current = selecto
 
-    if (props.onDragStart) {
-      selecto.on('dragStart', props.onDragStart)
-    }
-    if (props.onSelectEnd) {
-      selecto.on('selectEnd', props.onSelectEnd)
-    }
-    if (props.onSelect) {
-      selecto.on('select', props.onSelect)
-    }
+    selecto.on('dragStart', (e: any) => propsRef.current.onDragStart?.(e))
+    selecto.on('selectEnd', (e: any) => propsRef.current.onSelectEnd?.(e))
+    selecto.on('select', (e: any) => propsRef.current.onSelect?.(e))
 
     return () => {
       selecto.destroy()
@@ -66,7 +56,7 @@ const ReactSelecto = forwardRef<ReactSelectoRef, ReactSelectoProps>((props, ref)
     }
   }))
 
-  return <div ref={containerRef} style={{ display: 'none' }} />
+  return null
 })
 
 ReactSelecto.displayName = 'ReactSelecto'
