@@ -15,8 +15,8 @@
     "url": "https://github.com/kakajun/react-sketch-ruler"
   },
   "homepage": "https://kakajun.github.io/react-sketch-ruler",
-  "main1": "lib/index.js",
-  "main": "src/index.tsx",
+  "main": "lib/index.js",
+  "main1": "src/index.tsx",
   "style": "lib/index.css",
   "types": "lib/index.d.ts",
   "sideEffects": false,
@@ -57,8 +57,8 @@
     "registry": "https://registry.npmjs.org/"
   },
   "dependencies": {
-    "@sketch-ruler/canvas": "^3.3.0",
-    "@sketch-ruler/core": "^3.3.0"
+    "@sketch-ruler/canvas": "^3.3.1",
+    "@sketch-ruler/core": "^3.3.1"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.9.1",
