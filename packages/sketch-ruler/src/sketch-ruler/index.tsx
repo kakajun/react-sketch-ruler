@@ -187,20 +187,6 @@ const SketchRule = React.forwardRef<SketchRulerMethods, SketchRulerProps>(
       }
     }, [plugins])
 
-    useEffect(() => {
-      pluginManagerRef.current.setApi({
-        getState: () => ({
-          scale,
-          offset: { ...offset },
-          lines: guideLines
-        }),
-        zoomBy,
-        zoomTo,
-        panBy: (dx: number, dy: number) => engine?.panBy(dx, dy),
-        setTransform
-      })
-    }, [scale, offset, engine, zoomBy, zoomTo, setTransform])
-
     // === 参考线状态管理 ===
     const [guideLines, setGuideLines] = useState<GuideLine[]>(() => importLines(lines))
 
@@ -239,25 +225,28 @@ const SketchRule = React.forwardRef<SketchRulerMethods, SketchRulerProps>(
       setShowReferLine(isShowReferLine)
     }, [isShowReferLine])
 
-    const handleAddLine = (line: Omit<GuideLine, 'id'>): void => {
+    const handleAddLine = (line: Omit<GuideLine, 'id'>): GuideLine => {
       const newLine: GuideLine = { ...line, id: generateLineId() }
       const next = [...guideLines, newLine]
       setGuideLines(next)
       pluginManagerRef.current.onLineCreate({ line: newLine })
       onUpdateLines?.(exportLines(next))
+      return newLine
     }
 
-    const handleUpdateLine = (id: string, position: number): void => {
+    const handleUpdateLine = (id: string, position: number): GuideLine | undefined => {
       const line = guideLines.find((l) => l.id === id)
-      if (!line) return
+      if (!line) return undefined
       const from = line.position
-      const next = guideLines.map((l) => (l.id === id ? { ...l, position } : l))
+      const updated: GuideLine = { ...line, position }
+      const next = guideLines.map((l) => (l.id === id ? updated : l))
       setGuideLines(next)
-      pluginManagerRef.current.onLineMove({ line: { ...line, position }, from, to: position })
+      pluginManagerRef.current.onLineMove({ line: updated, from, to: position })
       onUpdateLines?.(exportLines(next))
+      return updated
     }
 
-    const handleDeleteLine = (id: string): void => {
+    const handleDeleteLine = (id: string): GuideLine | undefined => {
       const line = guideLines.find((l) => l.id === id)
       const next = guideLines.filter((l) => l.id !== id)
       setGuideLines(next)
@@ -265,7 +254,25 @@ const SketchRule = React.forwardRef<SketchRulerMethods, SketchRulerProps>(
         pluginManagerRef.current.onLineDelete({ line })
       }
       onUpdateLines?.(exportLines(next))
+      return line
     }
+
+    useEffect(() => {
+      pluginManagerRef.current.setApi({
+        getState: () => ({
+          scale,
+          offset: { ...offset },
+          lines: guideLines
+        }),
+        zoomBy,
+        zoomTo,
+        panBy: (dx: number, dy: number) => engine?.panBy(dx, dy),
+        setTransform,
+        addLine: (line) => handleAddLine(line),
+        updateLine: (id, position) => handleUpdateLine(id, position),
+        removeLine: (id) => handleDeleteLine(id)
+      })
+    }, [scale, offset, guideLines, engine, zoomBy, zoomTo, setTransform, onUpdateLines])
 
     // === 通知外部缩放变化 ===
     useEffect(() => {
@@ -353,7 +360,13 @@ const SketchRule = React.forwardRef<SketchRulerMethods, SketchRulerProps>(
       zoomOut,
       setTransform,
       setZoomMode,
-      zoomToPreset
+      zoomToPreset,
+      // AI+ 能力：供外部 AI Agent / MCP 桥接层发现与调用插件工具
+      getPluginManifests: () => pluginManagerRef.current.getPluginManifests(),
+      getAITools: () => pluginManagerRef.current.getAITools(),
+      invokeTool: (name: string, args?: Record<string, unknown>) =>
+        pluginManagerRef.current.invokeTool(name, args),
+      getAIContext: () => pluginManagerRef.current.getAIContext()
     }))
 
     const cornerStyle = useMemo(() => {

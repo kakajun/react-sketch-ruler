@@ -1,6 +1,8 @@
 # react-sketch-ruler 插件系统指南
 
 > 本文件面向 AI Coding Agent，说明 `react-sketch-ruler` 的插件系统架构、开发约定与使用方式。
+>
+> 需要查看源码请前往 https://github.com/kakajun/react-sketch-ruler
 
 ---
 
@@ -54,7 +56,8 @@ PluginManager (@sketch-ruler/core)
        │
        ├── 生命周期钩子分发 (组件层当前仅触发 beforeZoom / afterZoom / onLineCreate / onLineDelete / onLineMove)
        ├── 渲染器注册 (registerRenderer，组件层尚未消费)
-       └── API 注入 (getState / zoomBy / zoomTo / panBy / setTransform)
+       ├── API 注入 (getState / zoomBy / zoomTo / panBy / setTransform / addLine / updateLine / removeLine)
+       └── AI 工具调用 (组件 ref 暴露 getPluginManifests / getAITools / invokeTool / getAIContext)
 ```
 
 React 层仅在 `SketchRule` 组件内做两件事：
@@ -160,10 +163,75 @@ interface PluginApi {
   panBy: (dx: number, dy: number) => void
   /** 直接设置变换 */
   setTransform: (t: { scale?: number; x?: number; y?: number }) => void
+  /** 可选：新增参考线（React 层已桥接 handleAddLine） */
+  addLine?: (line: Omit<GuideLine, 'id'>) => GuideLine | void
+  /** 可选：移动参考线（React 层已桥接 handleUpdateLine） */
+  updateLine?: (id: string, position: number) => GuideLine | void
+  /** 可选：删除参考线（React 层已桥接 handleDeleteLine） */
+  removeLine?: (id: string) => GuideLine | void
 }
 ```
 
-> 注意：`PluginApi` 的所有方法均操作底层 `TransformEngine`，不会触发 React state 重新渲染。如果插件需要更新 UI，请自行管理状态。
+> 注意：`PluginApi` 的所有方法均操作底层 `TransformEngine`，不会触发 React state 重新渲染。如果插件需要更新 UI，请自行管理状态。`addLine` / `updateLine` / `removeLine` 会更新参考线 state、触发对应钩子与 `onUpdateLines`（组件 ref 的 `getAIContext().state` 在 effect 刷新后同步）。
+
+---
+
+## 插件 AI+ 工具协议
+
+> 约定：所有插件（内置或业务自定义）都应声明 `description`，并尽可能提供 `ai` 元信息与 `tools`，使能力可被 AI 发现与调用。
+
+插件可声明 `description`、`ai`、`tools`，工具通过 `defineTool` 定义并带参数 JSON Schema；对外以 `插件名.工具名` 限定名调用（唯一的不限定名也可解析）。调用前做参数校验，失败/异常统一返回 `PluginToolResult`，不向调用方抛错。
+
+### 组件 `ref` AI 方法
+
+| 方法 | 说明 |
+| --- | --- |
+| `getPluginManifests()` | 获取插件清单（`description` / `ai` / `hooks` / `renderer` / `tools`） |
+| `getAITools()` | 获取带 JSON Schema 的 `AIToolDescriptor[]`，可映射到 function calling / MCP |
+| `invokeTool(name, args?)` | 调用插件工具，返回 `{ ok: true, data }` 或 `{ ok: false, error: { code, message, issues? } }` |
+| `getAIContext()` | 获取 `{ plugins, tools, state }` 完整 AI 上下文 |
+
+```tsx
+import { createCoreToolsPlugin, defineTool } from 'react-sketch-ruler'
+import type { SketchRulerPlugin, SketchRulerMethods } from 'react-sketch-ruler'
+
+const plugins: SketchRulerPlugin[] = [
+  // 内置 ruler.* 工具：get_state / zoom_by / zoom_to / pan_by / set_transform /
+  // add_guide_line / update_guide_line / remove_guide_line
+  createCoreToolsPlugin(),
+  {
+    name: 'demo-tools',
+    description: '演示自定义 AI 工具',
+    ai: { whenToUse: '当用户需要在指定位置创建参考线时' },
+    tools: [
+      defineTool<{ orientation: 'h' | 'v'; position: number }>({
+        name: 'pin_guide',
+        description: '在指定位置创建一条参考线',
+        parameters: {
+          type: 'object',
+          properties: {
+            orientation: { type: 'string', enum: ['h', 'v'] },
+            position: { type: 'number' }
+          },
+          required: ['orientation', 'position'],
+          additionalProperties: false
+        },
+        handler: (args, ctx) => ctx.api.addLine?.({ ...args, visible: true, locked: false })
+      })
+    ]
+  }
+]
+
+const ref = React.useRef<SketchRulerMethods>(null)
+const context = ref.current?.getAIContext()
+const tools = ref.current?.getAITools()
+const result = await ref.current?.invokeTool('demo-tools.pin_guide', {
+  orientation: 'v',
+  position: 200
+})
+```
+
+错误码：`TOOL_NOT_FOUND` / `AMBIGUOUS_TOOL` / `INVALID_ARGUMENTS` / `API_NOT_READY` / `HANDLER_ERROR`。
 
 ---
 
@@ -305,5 +373,5 @@ export const rendererPlugin = definePlugin(() => ({
 
 ## 相关外部文档
 
-- `@sketch-ruler/core` 的插件系统实现：`node_modules/@sketch-ruler/core/src/plugins/plugin-manager.ts`
-- `@sketch-ruler/core` 的类型定义：`node_modules/@sketch-ruler/core/src/types/index.ts`
+- `@sketch-ruler/core` 的插件系统实现与类型定义不在 npm 包内提供源码（其包仅发布 `lib` 与 `AGENTS.md`）；需要查看源码请前往 https://github.com/kakajun/vue3-sketch-ruler
+- 本包源码地址：https://github.com/kakajun/react-sketch-ruler

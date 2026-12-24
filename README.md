@@ -223,6 +223,54 @@ function App() {
 
 > 说明：底层 `@sketch-ruler/core` 的插件接口还包含 `beforePan` / `afterPan` / `onSnap` 与自定义渲染器 `registerRenderer`，但 `<SketchRule>` 组件当前尚未接入这些钩子（不会触发，渲染器也不会被使用）。详见源码 `packages/sketch-ruler/AGENTS.md`。
 
+#### 插件 AI+ 工具能力
+
+插件除生命周期钩子外，还可以声明 `description`、`ai` 与 `tools`，把能力以带 JSON Schema 的工具形式暴露给 AI Agent / MCP 桥接层。组件 `ref` 提供 `getPluginManifests()` / `getAITools()` / `invokeTool(name, args?)` / `getAIContext()`。
+
+```tsx
+import { createCoreToolsPlugin, defineTool } from 'react-sketch-ruler'
+import type { SketchRulerPlugin } from 'react-sketch-ruler'
+
+const plugins: SketchRulerPlugin[] = [
+  // 内置标尺控制工具：ruler.get_state / zoom_by / zoom_to / pan_by /
+  // set_transform / add_guide_line / update_guide_line / remove_guide_line
+  createCoreToolsPlugin(),
+  {
+    name: 'demo-tools',
+    description: '演示自定义 AI 工具',
+    ai: { whenToUse: '当用户需要在指定位置创建参考线时' },
+    tools: [
+      defineTool<{ orientation: 'h' | 'v'; position: number }>({
+        name: 'pin_guide',
+        description: '在指定位置创建一条参考线',
+        parameters: {
+          type: 'object',
+          properties: {
+            orientation: { type: 'string', enum: ['h', 'v'] },
+            position: { type: 'number' }
+          },
+          required: ['orientation', 'position'],
+          additionalProperties: false
+        },
+        handler: (args, ctx) => ctx.api.addLine?.({ ...args, visible: true, locked: false })
+      })
+    ]
+  }
+]
+
+// 通过 ref 获取 AI 上下文与调用入口
+const sketchRef = React.useRef<SketchRulerMethods>(null)
+const context = sketchRef.current?.getAIContext() // { plugins, tools, state }
+const tools = sketchRef.current?.getAITools() // AIToolDescriptor[]，可映射到 function calling / MCP
+const result = await sketchRef.current?.invokeTool('demo-tools.pin_guide', {
+  orientation: 'v',
+  position: 200
+})
+// => { ok: true, tool: 'demo-tools.pin_guide', plugin: 'demo-tools', data: ... }
+```
+
+失败结果形如 `{ ok: false, error: { code, message, issues? } }`，`code` 取值：`TOOL_NOT_FOUND` / `AMBIGUOUS_TOOL` / `INVALID_ARGUMENTS` / `API_NOT_READY` / `HANDLER_ERROR`。
+
 ### Hooks
 
 如果你需要更底层的控制能力，可以直接使用提供的 Hooks：
@@ -297,6 +345,10 @@ import {
 | `reset()`                          | 重置到初始状态       |
 | `zoomToPreset(scale)`              | 缩放到预设比例       |
 | `setZoomMode(mode)`                | 设置缩放模式         |
+| `getPluginManifests()`             | 获取插件清单（含 AI 元信息、钩子、工具与渲染器） |
+| `getAITools()`                     | 获取带 JSON Schema 的 AI 工具描述列表 |
+| `invokeTool(name, args?)`          | 调用插件工具，返回 `PluginToolResult` |
+| `getAIContext()`                   | 获取 AI 上下文 `{ plugins, tools, state }` |
 
 ### Palette
 

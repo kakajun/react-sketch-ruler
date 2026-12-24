@@ -20,7 +20,23 @@ export type {
   RulerPalette,
   SnapConfig,
   RulerState,
-  RulerAction
+  RulerAction,
+  PluginApi,
+  PluginContext,
+  PluginStateSnapshot,
+  JSONSchemaType,
+  JSONSchema,
+  PluginToolExample,
+  PluginToolContext,
+  PluginToolDefinition,
+  PluginAIMetadata,
+  AIToolDescriptor,
+  PluginManifest,
+  PluginToolErrorCode,
+  PluginToolValidationIssue,
+  PluginToolError,
+  PluginToolResult,
+  PluginAIContext
 } from '@sketch-ruler/core'
 
 // 核心 API 重新导出（保持与 Vue 版本对齐）
@@ -39,6 +55,11 @@ export { useSnapDetection } from './hooks/useSnapDetection'
 export type { SnapOptions, SnapResult, SnapTarget } from './hooks/useSnapDetection'
 
 // 插件
-export { definePlugin } from './plugins'
+export {
+  definePlugin,
+  defineTool,
+  createCoreToolsPlugin,
+  CORE_TOOLS_PLUGIN_NAME
+} from './plugins'
 
 export { SketchRule, Minimap }

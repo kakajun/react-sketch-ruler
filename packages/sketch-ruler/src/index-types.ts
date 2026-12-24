@@ -3,7 +3,11 @@ import type {
   TransformState,
   GuideLine,
   SketchRulerPlugin,
-  ZoomMode
+  ZoomMode,
+  PluginManifest,
+  AIToolDescriptor,
+  PluginToolResult,
+  PluginAIContext
 } from '@sketch-ruler/core'
 
 export type { GuideLine, SketchRulerPlugin, ZoomMode } from '@sketch-ruler/core'
@@ -136,4 +140,12 @@ export interface SketchRulerMethods {
   setTransform: (t: Partial<TransformState>) => void
   setZoomMode: (mode: ZoomMode) => void
   zoomToPreset: (preset: number) => void
+  /** AI+：获取插件清单（含 AI 元信息、钩子、工具与渲染器） */
+  getPluginManifests: () => PluginManifest[]
+  /** AI+：获取带 JSON Schema 的 AI 工具描述列表 */
+  getAITools: () => AIToolDescriptor[]
+  /** AI+：调用插件工具，返回统一结果对象 */
+  invokeTool: (name: string, args?: Record<string, unknown>) => Promise<PluginToolResult>
+  /** AI+：获取 AI 上下文 `{ plugins, tools, state }` */
+  getAIContext: () => PluginAIContext
 }

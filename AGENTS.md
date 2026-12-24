@@ -249,3 +249,4 @@ react-sketch-ruler
 6. **发布前务必执行 `pnpm build`**：确保 `lib/` 产物与源码一致；`pnpm release` 已包含此步骤。
 7. **保持中英文注释风格**：现有代码以中文注释为主，新增代码建议延续此风格。
 8. **插件开发请参考 `packages/sketch-ruler/AGENTS.md`**：该文件详细说明了插件生命周期、自定义渲染器、`definePlugin` 用法及注意事项。
+9. **所有插件必须方便 AI 调用**：插件需声明 `description`，并尽可能提供 `ai` 与 `tools`（`defineTool` + JSON Schema）；新增宿主能力时同步通过 `PluginApi` 暴露，并保证组件 `ref` 的 `getPluginManifests()` / `getAITools()` / `invokeTool()` / `getAIContext()` 输出完整。
